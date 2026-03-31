@@ -1449,3 +1449,67 @@ func TestStartReconcileSpanCreatesChildSpans(t *testing.T) {
 	err := tracingClient.Get(ctx, client.ObjectKey{Name: "test-pod", Namespace: "default"}, pod)
 	assert.NoError(t, err)
 }
+
+func TestSpanFromContext(t *testing.T) {
+	// Create a fake Kubernetes client
+	k8sClient := fake.NewClientBuilder().Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+
+	// Create a request
+	req := tracingtypes.RequestWithTraceID{
+		Request: ctrlreconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      "test-pod",
+				Namespace: "default",
+			},
+		},
+		Parent: tracingtypes.RequestParent{
+			TraceID:   testTraceIDHex,
+			SpanID:    testSpanIDHex,
+			Name:      "parent-deployment",
+			Kind:      "Deployment",
+			EventKind: "Update",
+		},
+	}
+
+	// Start the reconcile span
+	ctx, reconcileSpan := tracingClient.StartReconcileSpan(ctx, &req)
+	defer reconcileSpan.End()
+
+	// Use SpanFromContext to extract the span
+	extractedSpan := SpanFromContext(ctx)
+
+	// Verify we got the same span back
+	assert.Equal(t, reconcileSpan.SpanContext().TraceID(), extractedSpan.SpanContext().TraceID())
+	assert.Equal(t, reconcileSpan.SpanContext().SpanID(), extractedSpan.SpanContext().SpanID())
+
+	// Test that we can add events and attributes to the extracted span
+	extractedSpan.AddEvent("test-event")
+	extractedSpan.SetAttributes() // No-op but verifies the span is usable
+}
+
+func TestSpanFromContextWithNoSpan(t *testing.T) {
+	// Test with empty context (no span)
+	ctx := context.Background()
+
+	// Should return a no-op span, not panic
+	span := SpanFromContext(ctx)
+
+	// No-op span should not be valid but should be usable
+	assert.False(t, span.SpanContext().IsValid())
+
+	// Should not panic when using the no-op span
+	span.AddEvent("test-event")
+	span.SetAttributes()
+	span.End()
+}

@@ -28,3 +28,10 @@ type TracingClient interface {
 	StartSpan(ctx context.Context, operationName string) (context.Context, trace.Span)
 	EmbedTraceIDInRequest(requestWithTraceID *tracingtypes.RequestWithTraceID, obj client.Object) error
 }
+
+// SpanFromContext extracts the current span from the context.
+// This is useful for accessing the reconciliation span to add attributes, events, or record errors.
+// Returns a no-op span if no span is present in the context.
+func SpanFromContext(ctx context.Context) trace.Span {
+	return trace.SpanFromContext(ctx)
+}
