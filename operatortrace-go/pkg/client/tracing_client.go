@@ -63,6 +63,52 @@ func newTracingClientWithOptions(c client.Client, r client.Reader, t trace.Trace
 	}
 }
 
+// StartReconcileSpan creates a span for the entire reconciliation process using trace context
+// from the RequestWithTraceID. This span wraps the entire reconciliation and should be created
+// before any other operations. The returned context contains the span and should be used for
+// all subsequent operations within the reconciliation.
+func (tc *tracingClient) StartReconcileSpan(ctx context.Context, req *tracingtypes.RequestWithTraceID) (context.Context, trace.Span) {
+	// Build span name
+	operationName := fmt.Sprintf("Reconcile %s/%s", req.Namespace, req.Name)
+	if req.Parent.Kind != "" && req.Parent.Name != "" {
+		operationName = fmt.Sprintf("Reconcile %s/%s triggered by %s %s/%s",
+			req.Namespace, req.Name, req.Parent.EventKind, req.Parent.Kind, req.Parent.Name)
+	}
+
+	// Consumer span since we're consuming an event from the queue
+	spanOpts := []trace.SpanStartOption{
+		trace.WithSpanKind(trace.SpanKindConsumer),
+	}
+
+	// If we have parent trace context, set it as remote span context
+	if req.Parent.TraceID != "" && req.Parent.SpanID != "" {
+		traceID, err := trace.TraceIDFromHex(req.Parent.TraceID)
+		if err == nil {
+			spanID, err := trace.SpanIDFromHex(req.Parent.SpanID)
+			if err == nil {
+				parentSpanContext := trace.NewSpanContext(trace.SpanContextConfig{
+					TraceID:    traceID,
+					SpanID:     spanID,
+					TraceFlags: trace.FlagsSampled,
+					Remote:     true,
+				})
+				ctx = trace.ContextWithRemoteSpanContext(ctx, parentSpanContext)
+			}
+		}
+	}
+
+	// Add linked spans from the request
+	links := sliceFromLinkedSpans(req.LinkedSpans)
+	if len(links) > 0 {
+		spanOpts = append(spanOpts, trace.WithLinks(links...))
+	}
+
+	ctx, span := tc.Tracer.Start(ctx, operationName, spanOpts...)
+	tc.Logger.Info("Starting reconciliation", "namespace", req.Namespace, "name", req.Name)
+
+	return ctx, span
+}
+
 // Create adds tracing and traceID annotation around the original client's Create method
 func (tc *tracingClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
 	gvk, err := apiutil.GVKForObject(obj, tc.scheme)

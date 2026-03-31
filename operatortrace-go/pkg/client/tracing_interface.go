@@ -17,6 +17,12 @@ type TracingClient interface {
 	client.Client
 	trace.Tracer
 
+	// StartReconcileSpan creates a span for the entire reconciliation process using trace context
+	// from the RequestWithTraceID. This span should wrap the entire reconciliation and be created
+	// before any other operations. The returned context contains the span and should be used for
+	// all subsequent operations within the reconciliation.
+	StartReconcileSpan(ctx context.Context, req *tracingtypes.RequestWithTraceID) (context.Context, trace.Span)
+
 	StartTrace(ctx context.Context, requestWithTraceID *tracingtypes.RequestWithTraceID, obj client.Object, opts ...client.GetOption) (context.Context, trace.Span, error)
 	EndTrace(ctx context.Context, obj client.Object, opts ...client.PatchOption) error
 	StartSpan(ctx context.Context, operationName string) (context.Context, trace.Span)

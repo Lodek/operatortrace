@@ -1253,3 +1253,199 @@ func TestRegularPatchStillDoesSignificantUpdateCheck(t *testing.T) {
 	// ResourceVersion should not change if patch was skipped
 	assert.Equal(t, rvBefore, afterPatchPod.ResourceVersion, "ResourceVersion should not change if patch was skipped due to no significant changes")
 }
+
+func TestStartReconcileSpan(t *testing.T) {
+	// Create a fake Kubernetes client
+	k8sClient := fake.NewClientBuilder().Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+
+	// Create a request with trace ID information (simulating what the queue would provide)
+	req := tracingtypes.RequestWithTraceID{
+		Request: ctrlreconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      "test-pod",
+				Namespace: "default",
+			},
+		},
+		Parent: tracingtypes.RequestParent{
+			TraceID:   testTraceIDHex,
+			SpanID:    testSpanIDHex,
+			Name:      "parent-deployment",
+			Kind:      "Deployment",
+			EventKind: "Update",
+		},
+	}
+
+	// Start the reconcile span
+	ctx, span := tracingClient.StartReconcileSpan(ctx, &req)
+	defer span.End()
+
+	// Verify the span is valid
+	assert.True(t, span.SpanContext().IsValid())
+	assert.True(t, span.SpanContext().IsSampled())
+
+	// Verify the trace ID matches the parent (we should be continuing the same trace)
+	assert.Equal(t, testTraceIDHex, span.SpanContext().TraceID().String())
+
+	// Verify the span ID is different from the parent (we created a new span)
+	assert.NotEqual(t, testSpanIDHex, span.SpanContext().SpanID().String())
+
+	// Verify context has the span
+	spanFromCtx := trace.SpanFromContext(ctx)
+	assert.Equal(t, span.SpanContext().SpanID(), spanFromCtx.SpanContext().SpanID())
+}
+
+func TestStartReconcileSpanWithoutParent(t *testing.T) {
+	// Create a fake Kubernetes client
+	k8sClient := fake.NewClientBuilder().Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+
+	// Create a request without parent trace info (new trace)
+	req := tracingtypes.RequestWithTraceID{
+		Request: ctrlreconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      "test-pod",
+				Namespace: "default",
+			},
+		},
+	}
+
+	// Start the reconcile span
+	ctx, span := tracingClient.StartReconcileSpan(ctx, &req)
+	defer span.End()
+
+	// Verify the span is valid (new trace should be started)
+	assert.True(t, span.SpanContext().IsValid())
+	assert.True(t, span.SpanContext().IsSampled())
+
+	// Verify context has the span
+	spanFromCtx := trace.SpanFromContext(ctx)
+	assert.Equal(t, span.SpanContext().SpanID(), spanFromCtx.SpanContext().SpanID())
+}
+
+func TestStartReconcileSpanWithLinkedSpans(t *testing.T) {
+	// Create a fake Kubernetes client
+	k8sClient := fake.NewClientBuilder().Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+
+	// Create a request with parent and linked spans
+	req := tracingtypes.RequestWithTraceID{
+		Request: ctrlreconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      "test-pod",
+				Namespace: "default",
+			},
+		},
+		Parent: tracingtypes.RequestParent{
+			TraceID:   testTraceIDHex,
+			SpanID:    testSpanIDHex,
+			Name:      "parent-deployment",
+			Kind:      "Deployment",
+			EventKind: "Update",
+		},
+		LinkedSpans: [10]tracingtypes.LinkedSpan{
+			{TraceID: "aaaabbbbccccdddd1111222233334444", SpanID: "1111222233334444"},
+			{TraceID: "5555666677778888aaaabbbbccccdddd", SpanID: "5555666677778888"},
+		},
+		LinkedSpanCount: 2,
+	}
+
+	// Start the reconcile span
+	ctx, span := tracingClient.StartReconcileSpan(ctx, &req)
+	defer span.End()
+
+	// Verify the span is valid
+	assert.True(t, span.SpanContext().IsValid())
+
+	// The linked spans are part of the span's internal state and are exported
+	// We verify the span was created successfully with the request data
+	assert.Equal(t, testTraceIDHex, span.SpanContext().TraceID().String())
+}
+
+func TestStartReconcileSpanCreatesChildSpans(t *testing.T) {
+	// Create a fake Kubernetes client
+	k8sClient := fake.NewClientBuilder().WithObjects(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-pod",
+			Namespace: "default",
+		},
+	}).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+
+	// Create a request
+	req := tracingtypes.RequestWithTraceID{
+		Request: ctrlreconcile.Request{
+			NamespacedName: types.NamespacedName{
+				Name:      "test-pod",
+				Namespace: "default",
+			},
+		},
+		Parent: tracingtypes.RequestParent{
+			TraceID:   testTraceIDHex,
+			SpanID:    testSpanIDHex,
+			Name:      "parent-deployment",
+			Kind:      "Deployment",
+			EventKind: "Update",
+		},
+	}
+
+	// Start the reconcile span
+	ctx, reconcileSpan := tracingClient.StartReconcileSpan(ctx, &req)
+	defer reconcileSpan.End()
+
+	reconcileTraceID := reconcileSpan.SpanContext().TraceID().String()
+	reconcileSpanID := reconcileSpan.SpanContext().SpanID().String()
+
+	// Now use StartSpan to create a child span - this simulates what happens during reconciliation
+	ctx, childSpan := tracingClient.StartSpan(ctx, "child-operation")
+	defer childSpan.End()
+
+	// Child span should have the same trace ID but different span ID
+	assert.Equal(t, reconcileTraceID, childSpan.SpanContext().TraceID().String())
+	assert.NotEqual(t, reconcileSpanID, childSpan.SpanContext().SpanID().String())
+
+	// Get operation should also be a child of the reconcile span
+	pod := &corev1.Pod{}
+	err := tracingClient.Get(ctx, client.ObjectKey{Name: "test-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+}

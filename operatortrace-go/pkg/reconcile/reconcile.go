@@ -77,20 +77,25 @@ type objectReconcilerAdapter[T ctrlclient.Object] struct {
 
 // Reconcile implements Reconciler.
 func (a *objectReconcilerAdapter[T]) Reconcile(ctx context.Context, req tracingtypes.RequestWithTraceID) (ctrlreconcile.Result, error) {
+	// Start the reconciliation span first - this wraps the entire reconciliation
+	ctx, reconcileSpan := a.client.StartReconcileSpan(ctx, &req)
+	defer reconcileSpan.End()
+
 	o := reflect.New(reflect.TypeOf(*new(T)).Elem()).Interface().(T)
 
-	ctx, span, err := a.client.StartTrace(ctx, &req, o)
-	defer span.End()
+	// StartTrace now creates a child span for the Get operation and extracts trace context from object
+	ctx, getSpan, err := a.client.StartTrace(ctx, &req, o)
+	getSpan.End() // End the Get span immediately after the Get completes
 	if err != nil {
-		span.RecordError(err)
+		reconcileSpan.RecordError(err)
 		return ctrlreconcile.Result{}, ctrlclient.IgnoreNotFound(err)
 	}
 
 	result, err := a.objReconciler.Reconcile(ctx, o)
 
 	if err != nil {
-		// Record the error in the span
-		span.RecordError(err)
+		// Record the error in the reconciliation span
+		reconcileSpan.RecordError(err)
 	}
 
 	if !a.disableEndTrace {
