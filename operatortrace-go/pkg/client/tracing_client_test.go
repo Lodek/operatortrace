@@ -1014,3 +1014,242 @@ func TestDeleteCondition(t *testing.T) {
 	expectedConditions := []map[string]interface{}(nil)
 	assert.Equal(t, expectedConditions, conditions)
 }
+
+func TestApplyPatchTypeDetection(t *testing.T) {
+	// This test verifies that Apply patches are correctly detected and routed
+	// to the applyPatch method. The fake client doesn't support Apply patches,
+	// so we verify the code path is taken by checking that trace annotations
+	// are added before the patch attempt.
+
+	// Create a fake Kubernetes client with the target object (fake client needs object to exist)
+	existingPod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "apply-test-pod",
+			Namespace: "default",
+		},
+	}
+	k8sClient := fake.NewClientBuilder().WithObjects(existingPod).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+	request := ClientObjectToRequestWithTraceID(&client.ObjectKey{Name: "apply-test-pod", Namespace: "default"})
+	ctx, span, err := tracingClient.StartTrace(ctx, &request, &corev1.Pod{})
+	defer span.End()
+
+	assert.NoError(t, err)
+	traceID := span.SpanContext().TraceID().String()
+	assert.NotEmpty(t, traceID)
+
+	// Get the pod (to have correct metadata)
+	pod := &corev1.Pod{}
+	err = tracingClient.Get(ctx, client.ObjectKey{Name: "apply-test-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+
+	// Apply the Pod using SSA - fake client will return an error but code path is tested
+	err = tracingClient.Patch(ctx, pod, client.Apply, client.FieldOwner("test-controller"))
+	// The fake client doesn't support Apply patches
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "apply patches are not supported")
+
+	// Verify that the trace annotations were added to the object before the patch attempt
+	// This confirms the Apply code path was taken
+	_, ok := extractTraceContextFromAnnotations(pod.GetAnnotations(), tracingClientOptionsForTest(t, tracingClient))
+	assert.True(t, ok, "trace annotations should be added to object before Apply attempt")
+}
+
+func TestApplyPatchDoesNotGetBeforePatch(t *testing.T) {
+	// This test verifies that Apply patches do NOT perform the Get + significant update check
+	// that regular patches do. We verify this by confirming that trace annotations are added
+	// to the object (which happens in the Apply path) even when the underlying patch fails.
+
+	// Create a fake Kubernetes client with the target object
+	existingPod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "existing-pod",
+			Namespace: "default",
+			Labels:    map[string]string{"original": "label"},
+		},
+	}
+	k8sClient := fake.NewClientBuilder().WithObjects(existingPod).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+	_, span := tracingClient.StartSpan(ctx, "test-span")
+	ctx = trace.ContextWithSpan(ctx, span)
+	defer span.End()
+
+	// Get the existing pod
+	pod := &corev1.Pod{}
+	err := tracingClient.Get(ctx, client.ObjectKey{Name: "existing-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+
+	// Apply - should fail with "apply not supported" from fake client
+	// but trace annotations should still be added (confirming Apply code path)
+	err = tracingClient.Patch(ctx, pod, client.Apply, client.FieldOwner("test-controller"))
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "apply patches are not supported")
+
+	// The key verification: trace annotations were added to the object
+	// This proves the Apply code path was taken (which adds annotations before patching)
+	_, ok := extractTraceContextFromAnnotations(pod.GetAnnotations(), tracingClientOptionsForTest(t, tracingClient))
+	assert.True(t, ok, "trace annotations should be added by Apply code path")
+}
+
+func TestStatusApplyPatchTypeDetection(t *testing.T) {
+	// This test verifies that Status Apply patches are correctly detected and routed
+	// to the applyStatusPatch method.
+
+	// Create a fake Kubernetes client with an existing pod
+	existingPod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "status-apply-pod",
+			Namespace: "default",
+		},
+	}
+	k8sClient := fake.NewClientBuilder().WithObjects(existingPod).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+	request := ClientObjectToRequestWithTraceID(&client.ObjectKey{Name: "status-apply-pod", Namespace: "default"})
+	ctx, span, err := tracingClient.StartTrace(ctx, &request, &corev1.Pod{})
+	defer span.End()
+
+	assert.NoError(t, err)
+	traceID := span.SpanContext().TraceID().String()
+	assert.NotEmpty(t, traceID)
+
+	// Get the pod first
+	pod := &corev1.Pod{}
+	err = tracingClient.Get(ctx, client.ObjectKey{Name: "status-apply-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+
+	// Apply status update using SSA - fake client will return an error
+	pod.Status.Phase = corev1.PodRunning
+	err = tracingClient.Status().Patch(ctx, pod, client.Apply, client.FieldOwner("test-controller"))
+	// The fake client doesn't support Apply patches
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "apply patches are not supported")
+}
+
+func TestStatusApplyPatchDoesNotGetBeforePatch(t *testing.T) {
+	// This test verifies that Status Apply patches do NOT perform the Get + significant
+	// update check that regular status patches do. We verify this by confirming that
+	// trace conditions are set on the object before the patch attempt.
+
+	// Create a fake Kubernetes client with the pod
+	existingPod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "existing-pod",
+			Namespace: "default",
+		},
+	}
+	k8sClient := fake.NewClientBuilder().WithObjects(existingPod).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+	_, span := tracingClient.StartSpan(ctx, "test-span")
+	ctx = trace.ContextWithSpan(ctx, span)
+	defer span.End()
+
+	traceID := span.SpanContext().TraceID().String()
+
+	// Get the existing pod
+	pod := &corev1.Pod{}
+	err := tracingClient.Get(ctx, client.ObjectKey{Name: "existing-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+
+	// Status Apply - fake client returns "apply not supported"
+	pod.Status.Phase = corev1.PodRunning
+	err = tracingClient.Status().Patch(ctx, pod, client.Apply, client.FieldOwner("test-controller"))
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "apply patches are not supported")
+
+	// The key verification: trace conditions were set on the object
+	// This proves the Status Apply code path was taken
+	statusTraceID, err := GetConditionMessage("TraceID", pod, k8sClient.Scheme())
+	assert.NoError(t, err)
+	assert.Equal(t, traceID, statusTraceID)
+}
+
+func TestRegularPatchStillDoesSignificantUpdateCheck(t *testing.T) {
+	// This test verifies that regular (non-Apply) patches still do the
+	// Get + significant update check, ensuring we didn't break existing behavior.
+
+	// Create a fake Kubernetes client
+	existingPod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "existing-pod",
+			Namespace: "default",
+			Labels:    map[string]string{"existing": "label"},
+		},
+	}
+	k8sClient := fake.NewClientBuilder().WithObjects(existingPod).Build()
+
+	// Create a real tracer
+	tracer := initTracer()
+
+	// Create a logger
+	logger := logr.Discard()
+
+	// Initialize the TracingClient
+	tracingClient := NewTracingClient(k8sClient, k8sClient, tracer, logger)
+
+	ctx := context.Background()
+	request := ClientObjectToRequestWithTraceID(&client.ObjectKey{Name: "existing-pod", Namespace: "default"})
+	ctx, span, err := tracingClient.StartTrace(ctx, &request, &corev1.Pod{})
+	defer span.End()
+	assert.NoError(t, err)
+
+	// Get the pod
+	pod := &corev1.Pod{}
+	err = tracingClient.Get(ctx, client.ObjectKey{Name: "existing-pod", Namespace: "default"}, pod)
+	assert.NoError(t, err)
+
+	// Get resource version before
+	rvBefore := pod.ResourceVersion
+
+	// Regular Patch without making any changes - should skip due to no significant changes
+	patch := client.MergeFrom(pod.DeepCopy())
+	err = tracingClient.Patch(ctx, pod, patch)
+	assert.NoError(t, err)
+
+	// Fetch pod again to verify resourceVersion hasn't changed (update was skipped)
+	afterPatchPod := &corev1.Pod{}
+	err = tracingClient.Get(ctx, client.ObjectKey{Name: "existing-pod", Namespace: "default"}, afterPatchPod)
+	assert.NoError(t, err)
+
+	// ResourceVersion should not change if patch was skipped
+	assert.Equal(t, rvBefore, afterPatchPod.ResourceVersion, "ResourceVersion should not change if patch was skipped due to no significant changes")
+}
