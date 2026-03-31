@@ -13,6 +13,7 @@ import (
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/otel/trace"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 )
@@ -85,6 +86,12 @@ func (ts *tracingStatusClient) Patch(ctx context.Context, obj client.Object, pat
 
 	kind := gvk.GroupKind().Kind
 
+	// Server-Side Apply (SSA) patches are handled differently - they are declarative
+	// and can create objects, so we skip the Get + significant update check
+	if patch.Type() == types.ApplyPatchType {
+		return ts.applyStatusPatch(ctx, obj, patch, kind, opts...)
+	}
+
 	// Prepare span (internal) for diff check
 	ctx, spanPrepare := startSpanFromContext(ctx, ts.Logger, ts.Tracer, obj, ts.scheme, ts.options, fmt.Sprintf("Prepare StatusPatch %s %s", kind, obj.GetName()), [10]tracingtypes.LinkedSpan{})
 	defer spanPrepare.End()
@@ -111,6 +118,24 @@ func (ts *tracingStatusClient) Patch(ctx context.Context, obj client.Object, pat
 	err = ts.StatusWriter.Patch(ctx, obj, patch, opts...)
 	if err != nil {
 		spanPatch.RecordError(err)
+	}
+
+	return err
+}
+
+// applyStatusPatch handles Server-Side Apply patches for status with tracing
+func (ts *tracingStatusClient) applyStatusPatch(ctx context.Context, obj client.Object, patch client.Patch, kind string, opts ...client.SubResourcePatchOption) error {
+	applySpanOpts := []trace.SpanStartOption{trace.WithSpanKind(trace.SpanKindProducer)}
+	ctx, spanApply := startSpanFromContext(ctx, ts.Logger, ts.Tracer, obj, ts.scheme, ts.options, fmt.Sprintf("StatusApply %s %s", kind, obj.GetName()), [10]tracingtypes.LinkedSpan{}, applySpanOpts...)
+	defer spanApply.End()
+
+	setConditionMessage("TraceID", spanApply.SpanContext().TraceID().String(), obj, ts.scheme)
+	setConditionMessage("SpanID", spanApply.SpanContext().SpanID().String(), obj, ts.scheme)
+
+	ts.Logger.Info("applying status object", "object", obj.GetName())
+	err := ts.StatusWriter.Patch(ctx, obj, patch, opts...)
+	if err != nil {
+		spanApply.RecordError(err)
 	}
 
 	return err

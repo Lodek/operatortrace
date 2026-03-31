@@ -14,6 +14,7 @@ import (
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/otel/trace"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
@@ -316,6 +317,12 @@ func (tc *tracingClient) Patch(ctx context.Context, obj client.Object, patch cli
 
 	kind := gvk.GroupKind().Kind
 
+	// Server-Side Apply (SSA) patches are handled differently - they are declarative
+	// and can create objects, so we skip the Get + significant update check
+	if patch.Type() == types.ApplyPatchType {
+		return tc.applyPatch(ctx, obj, patch, kind, opts...)
+	}
+
 	ctx, spanPrepare := startSpanFromContext(ctx, tc.Logger, tc.Tracer, obj, tc.scheme, tc.options, fmt.Sprintf("Prepare Patch %s %s", kind, obj.GetName()), [10]tracingtypes.LinkedSpan{})
 	defer spanPrepare.End()
 
@@ -343,6 +350,22 @@ func (tc *tracingClient) Patch(ctx context.Context, obj client.Object, patch cli
 	err = tc.Client.Patch(ctx, obj, patch, opts...)
 	if err != nil {
 		spanPatch.RecordError(err)
+	}
+
+	return err
+}
+
+// applyPatch handles Server-Side Apply patches with tracing
+func (tc *tracingClient) applyPatch(ctx context.Context, obj client.Object, patch client.Patch, kind string, opts ...client.PatchOption) error {
+	applySpanOpts := []trace.SpanStartOption{trace.WithSpanKind(trace.SpanKindProducer)}
+	ctx, spanApply := startSpanFromContext(ctx, tc.Logger, tc.Tracer, obj, tc.scheme, tc.options, fmt.Sprintf("Apply %s %s", kind, obj.GetName()), [10]tracingtypes.LinkedSpan{}, applySpanOpts...)
+	defer spanApply.End()
+
+	addTraceAnnotations(ctx, obj, tc.options)
+	tc.Logger.Info("Applying object", "object", obj.GetName())
+	err := tc.Client.Patch(ctx, obj, patch, opts...)
+	if err != nil {
+		spanApply.RecordError(err)
 	}
 
 	return err
