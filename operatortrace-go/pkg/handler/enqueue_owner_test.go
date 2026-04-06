@@ -8,11 +8,11 @@ import (
 	"context"
 	"testing"
 
-	tracingconstants "github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
+	tracingconstants "github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
 
-	tracingqueue "github.com/Azure/operatortrace/operatortrace-go/pkg/tracingqueue"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingqueue "github.com/Lodek/operatortrace/operatortrace-go/pkg/tracingqueue"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"github.com/stretchr/testify/assert"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"

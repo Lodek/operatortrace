@@ -8,8 +8,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"github.com/go-logr/logr"
 	"github.com/go-logr/logr/testr"
 	"github.com/stretchr/testify/assert"

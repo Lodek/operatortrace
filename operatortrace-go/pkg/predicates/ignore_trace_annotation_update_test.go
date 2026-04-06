@@ -7,9 +7,9 @@ package predicates_test
 import (
 	"testing"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/predicates"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/predicates"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
 	"github.com/stretchr/testify/assert"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"

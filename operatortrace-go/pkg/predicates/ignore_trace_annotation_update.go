@@ -5,7 +5,7 @@
 package predicates
 
 import (
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"

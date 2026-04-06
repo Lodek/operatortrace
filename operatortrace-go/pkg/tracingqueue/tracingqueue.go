@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/workqueue"
 
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	ctrlreconcile "sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 

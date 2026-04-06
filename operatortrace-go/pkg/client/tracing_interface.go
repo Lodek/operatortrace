@@ -7,7 +7,7 @@ package client
 import (
 	"context"
 
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"go.opentelemetry.io/otel/trace"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

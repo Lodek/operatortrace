@@ -30,11 +30,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	appv1 "github.com/Azure/operatortrace/example/example-operator/api/v1"
-	operatortrace "github.com/Azure/operatortrace/operatortrace-go/pkg/client"
-	tracinghandler "github.com/Azure/operatortrace/operatortrace-go/pkg/handler"
-	tracingpredicates "github.com/Azure/operatortrace/operatortrace-go/pkg/predicates"
-	tracingreconcile "github.com/Azure/operatortrace/operatortrace-go/pkg/reconcile"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	operatortrace "github.com/Lodek/operatortrace/operatortrace-go/pkg/client"
+	tracinghandler "github.com/Lodek/operatortrace/operatortrace-go/pkg/handler"
+	tracingpredicates "github.com/Lodek/operatortrace/operatortrace-go/pkg/predicates"
+	tracingreconcile "github.com/Lodek/operatortrace/operatortrace-go/pkg/reconcile"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 )
 
 // SampleReconciler reconciles a Sample object.

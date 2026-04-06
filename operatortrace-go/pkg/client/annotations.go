@@ -8,9 +8,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"

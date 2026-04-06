@@ -7,7 +7,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrlreconcile "sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 )
 
 func TestAppendLinkedSpan(t *testing.T) {

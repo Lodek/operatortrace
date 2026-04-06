@@ -8,8 +8,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/predicates"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/predicates"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/otel/trace"
 	"k8s.io/apimachinery/pkg/runtime"

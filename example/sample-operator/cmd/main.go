@@ -48,7 +48,7 @@ import (
 	appv1 "github.com/Azure/operatortrace/example/example-operator/api/v1"
 	"github.com/Azure/operatortrace/example/example-operator/internal/controller"
 
-	operatortrace "github.com/Azure/operatortrace/operatortrace-go/pkg/client"
+	operatortrace "github.com/Lodek/operatortrace/operatortrace-go/pkg/client"
 	// +kubebuilder:scaffold:imports
 )
 

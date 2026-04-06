@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"reflect"
 
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"k8s.io/apimachinery/pkg/types"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 	ctrlreconcile "sigs.k8s.io/controller-runtime/pkg/reconcile"

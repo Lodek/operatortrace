@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
 )
 
 // TraceParentRelationship controls how an incoming traceparent should be attached to new spans.

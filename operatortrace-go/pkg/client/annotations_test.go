@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"

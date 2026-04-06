@@ -8,9 +8,9 @@ import (
 	"context"
 	"reflect"
 
-	tracingclient "github.com/Azure/operatortrace/operatortrace-go/pkg/client"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracingqueue"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingclient "github.com/Lodek/operatortrace/operatortrace-go/pkg/client"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracingqueue"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"k8s.io/client-go/util/workqueue"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"

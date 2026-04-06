@@ -29,8 +29,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/tracecontext"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/tracecontext"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"

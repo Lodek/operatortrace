@@ -29,9 +29,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	appv1 "github.com/Azure/operatortrace/example/example-operator/api/v1"
-	operatortrace "github.com/Azure/operatortrace/operatortrace-go/pkg/client"
-	tracingreconcile "github.com/Azure/operatortrace/operatortrace-go/pkg/reconcile"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	operatortrace "github.com/Lodek/operatortrace/operatortrace-go/pkg/client"
+	tracingreconcile "github.com/Lodek/operatortrace/operatortrace-go/pkg/reconcile"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	otelnoop "go.opentelemetry.io/otel/trace/noop"
 )
 

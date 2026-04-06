@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"testing"
 
-	tracingclient "github.com/Azure/operatortrace/operatortrace-go/pkg/client"
-	"github.com/Azure/operatortrace/operatortrace-go/pkg/constants"
-	tracingtypes "github.com/Azure/operatortrace/operatortrace-go/pkg/types"
+	tracingclient "github.com/Lodek/operatortrace/operatortrace-go/pkg/client"
+	"github.com/Lodek/operatortrace/operatortrace-go/pkg/constants"
+	tracingtypes "github.com/Lodek/operatortrace/operatortrace-go/pkg/types"
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
