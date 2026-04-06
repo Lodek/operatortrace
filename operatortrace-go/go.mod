@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-module github.com/Azure/operatortrace/operatortrace-go
+module github.com/Lodek/operatortrace/operatortrace-go
 
 go 1.23.6
 
